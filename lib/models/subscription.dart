@@ -8,6 +8,7 @@ const List<String> subscriptionCategories = [
 
 // Viens abonements
 class Subscription {
+  final int? id;
   final String name;
   final double amount;
   final DateTime nextPayment;
@@ -15,6 +16,7 @@ class Subscription {
   final String category;
 
   const Subscription({
+    this.id,
     required this.name,
     required this.amount,
     required this.nextPayment,
@@ -22,8 +24,34 @@ class Subscription {
     this.category = 'Cits',
   });
 
+  // No servera atbildes (JSON)
+  factory Subscription.fromJson(Map<String, dynamic> json) {
+    return Subscription(
+      id: json['id'] as int?,
+      name: json['name'] as String,
+      amount: double.parse(json['amount'].toString()),
+      nextPayment: DateTime.parse(json['next_payment'].toString()),
+      rarelyUsed: json['rarely_used'] == true || json['rarely_used'] == 1,
+      category: (json['category'] as String?) ?? 'Cits',
+    );
+  }
+
+  // Uz serveri (JSON)
+  Map<String, dynamic> toJson() {
+    final m = nextPayment.month.toString().padLeft(2, '0');
+    final d = nextPayment.day.toString().padLeft(2, '0');
+    return {
+      'name': name,
+      'amount': amount,
+      'next_payment': '${nextPayment.year}-$m-$d',
+      'rarely_used': rarelyUsed,
+      'category': category,
+    };
+  }
+
   // Izveido kopiju ar mainītām vērtībām
   Subscription copyWith({
+    int? id,
     String? name,
     double? amount,
     DateTime? nextPayment,
@@ -31,6 +59,7 @@ class Subscription {
     String? category,
   }) {
     return Subscription(
+      id: id ?? this.id,
       name: name ?? this.name,
       amount: amount ?? this.amount,
       nextPayment: nextPayment ?? this.nextPayment,
@@ -40,7 +69,6 @@ class Subscription {
   }
 
   // Cik dienu līdz nākamajam maksājumam
-    // Cik dienu līdz nākamajam maksājumam
   int get daysLeft {
     final now = DateTime.now();
     final today = DateTime.utc(now.year, now.month, now.day);
@@ -60,7 +88,7 @@ class Subscription {
   }
 }
 
-// Pagaidu izdomāti dati, kamēr nav servera
+// Izdomāti dati (vairs netiek izmantoti lietotnē)
 List<Subscription> demoSubscriptions() {
   final now = DateTime.now();
   return [
@@ -70,26 +98,9 @@ List<Subscription> demoSubscriptions() {
       nextPayment: now.add(const Duration(days: 2)),
       category: 'Izklaide',
     ),
-    Subscription(
-      name: 'Spotify',
-      amount: 7.99,
-      nextPayment: now.add(const Duration(days: 12)),
-      category: 'Izklaide',
-    ),
-    Subscription(
-      name: 'iCloud+',
-      amount: 2.99,
-      nextPayment: now.add(const Duration(days: 20)),
-      category: 'Mākonis',
-    ),
-    Subscription(
-      name: 'Sporta zāle',
-      amount: 19.49,
-      nextPayment: now.add(const Duration(days: 25)),
-      category: 'Veselība',
-    ),
   ];
 }
 
-// Kopīgs saraksts, ko lieto gan pārskats, gan grafiks
-final List<Subscription> sharedSubscriptions = demoSubscriptions();
+// Kopīgs saraksts, ko lieto pārskats, grafiks un paziņojumi.
+// To aizpilda dati no servera.
+final List<Subscription> sharedSubscriptions = <Subscription>[];

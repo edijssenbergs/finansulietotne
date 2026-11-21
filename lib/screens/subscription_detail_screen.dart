@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/subscription.dart';
+import '../services/api_client.dart';
 import '../themes/app_theme.dart';
 import 'add_subscription_screen.dart';
 
@@ -30,6 +31,7 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
     _sub = widget.subscription;
   }
 
+  // Forma pati saglabā serverī un atgriež saglabāto abonementu
   Future<void> _edit() async {
     final result = await Navigator.push<Subscription>(
       context,
@@ -42,10 +44,22 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
     widget.onUpdate(result);
   }
 
-  void _toggleRarelyUsed(bool value) {
+  Future<void> _toggleRarelyUsed(bool value) async {
+    final previous = _sub;
     final updated = _sub.copyWith(rarelyUsed: value);
     setState(() => _sub = updated);
-    widget.onUpdate(updated);
+    try {
+      final saved = await ApiClient.updateSubscription(updated);
+      if (!mounted) return;
+      setState(() => _sub = saved);
+      widget.onUpdate(saved);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _sub = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
   }
 
   // S-09: apstiprinājuma dialogs
@@ -106,8 +120,17 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
     );
 
     if (confirmed != true || !mounted) return;
-    widget.onDelete();
-    Navigator.pop(context);
+    try {
+      await ApiClient.deleteSubscription(_sub.id!);
+      if (!mounted) return;
+      widget.onDelete();
+      Navigator.pop(context);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
   }
 
   @override

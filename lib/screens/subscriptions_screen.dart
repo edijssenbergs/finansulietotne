@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import '../models/subscription.dart';
+import '../services/api_client.dart';
 import '../themes/app_theme.dart';
 import '../widgets/subscription_card.dart';
 import 'add_subscription_screen.dart';
-import 'subscription_detail_screen.dart';
 import 'notifications_screen.dart';
+import 'subscription_detail_screen.dart';
 
 // Četri saraksta stāvokļi
 enum SubsState { loading, empty, data, error }
@@ -18,8 +19,37 @@ class SubscriptionsScreen extends StatefulWidget {
 }
 
 class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
-  SubsState _state = SubsState.data;
+  SubsState _state = SubsState.loading;
   final List<Subscription> _items = sharedSubscriptions;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _sort() {
+    _items.sort((a, b) => a.nextPayment.compareTo(b.nextPayment));
+  }
+
+  // Ielādē abonementus no servera
+  Future<void> _load() async {
+    setState(() => _state = SubsState.loading);
+    try {
+      final loaded = await ApiClient.fetchSubscriptions();
+      if (!mounted) return;
+      setState(() {
+        _items
+          ..clear()
+          ..addAll(loaded);
+        _sort();
+        _state = _items.isEmpty ? SubsState.empty : SubsState.data;
+      });
+    } on ApiException {
+      if (!mounted) return;
+      setState(() => _state = SubsState.error);
+    }
+  }
 
   double get _total => _items.fold<double>(0, (sum, s) => sum + s.amount);
 
@@ -38,43 +68,46 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     }
   }
 
-  // Poga "Mēģināt vēlreiz": īsa ielāde un tad dati
-  Future<void> _retry() async {
-    setState(() => _state = SubsState.loading);
-    await Future.delayed(const Duration(seconds: 1));
-    if (!mounted) return;
-    setState(() => _state = SubsState.data);
+  // Forma pati saglabā serverī un atgriež saglabāto abonementu
+  Future<void> _addSubscription() async {
+    final saved = await Navigator.push<Subscription>(
+      context,
+      MaterialPageRoute(builder: (context) => const AddSubscriptionScreen()),
+    );
+    if (saved == null || !mounted) return;
+
+    setState(() {
+      _items.add(saved);
+      _sort();
+      _state = SubsState.data;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Abonements saglabāts')),
+    );
   }
 
-  Future<void> _addSubscription() async {
-  final result = await Navigator.push<Subscription>(
-    context,
-    MaterialPageRoute(builder: (context) => const AddSubscriptionScreen()),
-  );
-  if (result == null || !mounted) return;
-
-  setState(() {
-    _items.add(result);
-    // Sakārto pēc tuvākā norakstīšanas datuma
-    _items.sort((a, b) => a.nextPayment.compareTo(b.nextPayment));
-    _state = SubsState.data;
-  });
-
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Abonements saglabāts')),
-  );
-}
-
-  // Pagaidu pogas, lai varētu apskatīt visus 4 stāvokļus
-  Widget _stateButton(String label, SubsState s) {
-    return TextButton(
-      onPressed: () => setState(() => _state = s),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 13,
-          color: AppColors.primary,
-          fontWeight: _state == s ? FontWeight.bold : FontWeight.normal,
+  void _openDetails(Subscription item) {
+    var current = item;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SubscriptionDetailScreen(
+          subscription: current,
+          onUpdate: (updated) {
+            setState(() {
+              final i = _items.indexOf(current);
+              if (i != -1) _items[i] = updated;
+              current = updated;
+              _sort();
+            });
+          },
+          onDelete: () {
+            setState(() {
+              _items.remove(current);
+              if (_items.isEmpty) _state = SubsState.empty;
+            });
+          },
         ),
       ),
     );
@@ -131,24 +164,15 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                         ),
                       ],
                     ),
-                    Text(_subtitle, style: text.bodyLarge?.copyWith(
-                      color: AppColors.textSecondary,
-                    )),
+                    Text(
+                      _subtitle,
+                      style: text.bodyLarge?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
                   ],
                 ),
               ),
-            // Pagaidu testa pogas (vēlāk izdzēsīsim)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s),
-              child: Wrap(
-                children: [
-                  _stateButton('Ielāde', SubsState.loading),
-                  _stateButton('Tukšs', SubsState.empty),
-                  _stateButton('Dati', SubsState.data),
-                  _stateButton('Kļūda', SubsState.error),
-                ],
-              ),
-            ),
             Expanded(child: _buildBody(text)),
           ],
         ),
@@ -212,7 +236,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _retry,
+                    onPressed: _load,
                     child: const Text('Mēģināt vēlreiz'),
                   ),
                 ),
@@ -234,33 +258,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
               const SizedBox(height: AppSpacing.s),
           itemBuilder: (context, index) => SubscriptionCard(
             subscription: _items[index],
-            onTap: () {
-              var current = _items[index];
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => SubscriptionDetailScreen(
-                    subscription: current,
-                    onUpdate: (updated) {
-                      setState(() {
-                        final i = _items.indexOf(current);
-                        if (i != -1) _items[i] = updated;
-                        current = updated;
-                        _items.sort(
-                          (a, b) => a.nextPayment.compareTo(b.nextPayment),
-                        );
-                      });
-                    },
-                    onDelete: () {
-                      setState(() {
-                        _items.remove(current);
-                        if (_items.isEmpty) _state = SubsState.empty;
-                      });
-                    },
-                  ),
-                ),
-              );
-            },
+            onTap: () => _openDetails(_items[index]),
           ),
         );
     }

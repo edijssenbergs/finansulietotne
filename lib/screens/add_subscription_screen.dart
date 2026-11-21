@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/subscription.dart';
+import '../services/api_client.dart';
 import '../themes/app_theme.dart';
 import '../widgets/app_text_field.dart';
 
@@ -24,6 +25,8 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
   String? _amountError;
   String? _dateError;
   String? _categoryError;
+  String? _serverError;
+  bool _loading = false;
 
   @override
   void initState() {
@@ -67,7 +70,7 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
     return date;
   }
 
-  void _save() {
+  Future<void> _save() async {
     final name = _nameController.text.trim();
     final amount = _parseAmount(_amountController.text);
     final date = _parseDate(_dateController.text);
@@ -78,6 +81,7 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
           (amount == null || amount <= 0) ? 'Ievadi summu, piemēram, 9,99' : null;
       _dateError = date == null ? 'Ievadi datumu formātā DD.MM.GGGG.' : null;
       _categoryError = _category == null ? 'Izvēlies kategoriju' : null;
+      _serverError = null;
     });
 
     if (_nameError != null ||
@@ -87,16 +91,29 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
       return;
     }
 
-    Navigator.pop(
-      context,
-      Subscription(
-        name: name,
-        amount: amount!,
-        nextPayment: date!,
-        rarelyUsed: widget.initial?.rarelyUsed ?? false,
-        category: _category!,
-      ),
+    final draft = Subscription(
+      id: widget.initial?.id,
+      name: name,
+      amount: amount!,
+      nextPayment: date!,
+      rarelyUsed: widget.initial?.rarelyUsed ?? false,
+      category: _category!,
     );
+
+    setState(() => _loading = true);
+    try {
+      final saved = widget.initial == null
+          ? await ApiClient.createSubscription(draft)
+          : await ApiClient.updateSubscription(draft);
+      if (!mounted) return;
+      Navigator.pop(context, saved);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _serverError = e.message;
+        _loading = false;
+      });
+    }
   }
 
   @override
@@ -185,10 +202,29 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                   ),
                 ),
 
+              // Servera kļūda (piemēram, nav savienojuma)
+              if (_serverError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.m),
+                  child: Text(
+                    _serverError!,
+                    style: const TextStyle(color: AppColors.error),
+                  ),
+                ),
+
               const SizedBox(height: AppSpacing.l),
               ElevatedButton(
-                onPressed: _save,
-                child: const Text('Saglabāt'),
+                onPressed: _loading ? null : _save,
+                child: _loading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(_serverError != null ? 'Mēģināt vēlreiz' : 'Saglabāt'),
               ),
             ],
           ),

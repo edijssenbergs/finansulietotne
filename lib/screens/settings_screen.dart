@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../models/subscription.dart';
+import '../services/api_client.dart';
 import '../themes/app_theme.dart';
 import 'welcome_screen.dart';
 
@@ -12,40 +14,15 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  // Atgriežas uz sākumekrānu
+  // Notīra pieteikšanos un atgriežas uz sākumekrānu
   void _logout(BuildContext context) {
+    ApiClient.token = null;
+    sharedSubscriptions.clear();
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (context) => const WelcomeScreen()),
       (route) => false,
     );
-  }
-
-  Future<void> _deleteAccount(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Dzēst kontu?'),
-        content: const Text(
-          'Visi tavi dati tiks dzēsti. Šo darbību nevar atsaukt.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Atcelt'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text(
-              'Dzēst',
-              style: TextStyle(color: AppColors.error),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
-    _logout(context);
   }
 
   @override
@@ -71,7 +48,7 @@ class SettingsScreen extends StatelessWidget {
             _SettingsRow(
               label: 'Dzēst kontu',
               color: AppColors.error,
-              onTap: () => _deleteAccount(context),
+              onTap: () => _comingSoon(context),
             ),
             _SettingsRow(
               label: 'Iziet',
