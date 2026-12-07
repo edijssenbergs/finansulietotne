@@ -16,7 +16,10 @@ class ApiException implements Exception {
 // Sarunas ar Laravel serveri
 class ApiClient {
   // Chrome un Windows: 127.0.0.1 (Android emulatoram vajadzēs 10.0.2.2)
-  static const String baseUrl = 'http://127.0.0.1:8000/api';
+    static const String baseUrl = String.fromEnvironment(
+    'API_URL',
+    defaultValue: 'http://127.0.0.1:8000/api',
+  );
 
   static const String _tokenKey = 'auth_token';
 

@@ -1,17 +1,41 @@
-# lietotnesprojekts
+# Abonementu sekotājs (Abono)
 
-A new Flutter project.
+Mobilā lietotne regulāro abonementu uzskaitei. Lietotājs pievieno abonementus, redz ikmēneša izdevumus pa kategorijām un saņem atgādinājumus pirms nākamās norakstīšanas.
 
-## Getting Started
+Servera (Laravel API) repozitorijs: https://github.com/edijssenbergs/abono-api
 
-This project is a starting point for a Flutter application.
+## Funkcijas
 
-A few resources to get you started if this is your first Flutter project:
+- Reģistrācija, pieteikšanās, paroles atjaunošana ar kodu e-pastā
+- Abonementu saraksts, pievienošana, rediģēšana, dzēšana
+- Atgādinājuma laika izvēle (1, 3, 7 vai 14 dienas pirms norakstīšanas)
+- Atzīme "reti izmantots" un brīdinājumi par tuvojošiem maksājumiem
+- Izdevumu grafiks pa kategorijām
+- Datu lejupielāde un konta dzēšana (VDAR)
+- Automātiska izrakstīšanās pēc 15 minūšu neaktivitātes
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Palaišana
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+1. Palaid serveri atbilstoši instrukcijai API repozitorijā (`php artisan serve`), un pārliecinies, ka darbojas MySQL.
+2. Šajā mapē izpildi:
+
+```
+flutter pub get
+flutter run -d chrome
+```
+
+Servera adrese ir norādīta failā `lib/services/api_client.dart` (`baseUrl`). Android emulatoram jālieto `http://10.0.2.2:8000/api`.
+
+## Testi
+
+```
+flutter test
+```
+
+## Struktūra
+
+- `lib/screens` ekrāni
+- `lib/widgets` atkārtoti izmantojamie elementi
+- `lib/models` datu modeļi
+- `lib/services` sarunas ar serveri un neaktivitātes kontrole
+- `lib/themes` krāsas un stils
