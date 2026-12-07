@@ -163,7 +163,65 @@ class ApiClient {
     final res = await _request('DELETE', '/subscriptions/$id');
     _check(res);
   }
+    // VDAR: lejupielādēt savus datus (JSON teksts)
+  static Future<String> exportData() async {
+    final res = await _request('GET', '/account/export');
+    _check(res);
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    return const JsonEncoder.withIndent('  ').convert(data);
+  }
 
+  // VDAR: dzēst kontu un visus datus
+  static Future<void> deleteAccount() async {
+    final res = await _request('DELETE', '/account');
+    _check(res);
+    token = null;
+    sharedSubscriptions.clear();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_tokenKey);
+  }
+    // S-04: pieprasīt paroles atjaunošanas kodu
+  static Future<void> requestPasswordReset(String email) async {
+    final res = await _request('POST', '/forgot-password', body: {
+      'email': email,
+    });
+    if (res.statusCode == 200) return;
+    if (res.statusCode == 422) {
+      throw const ApiException('Ievadi derīgu e-pastu.');
+    }
+    if (res.statusCode == 429) {
+      throw const ApiException('Pārāk daudz mēģinājumu. Pamēģini pēc minūtes.');
+    }
+    throw const ApiException('Servera kļūda. Mēģini vēlreiz.');
+  }
+
+  // S-04: nomainīt paroli ar kodu
+  static Future<void> resetPassword(
+    String email,
+    String code,
+    String password,
+    String confirmation,
+  ) async {
+    final res = await _request('POST', '/reset-password', body: {
+      'email': email,
+      'code': code,
+      'password': password,
+      'password_confirmation': confirmation,
+    });
+    if (res.statusCode == 200) return;
+    if (res.statusCode == 422) {
+      if (_errors(res.body).containsKey('password')) {
+        throw const ApiException(
+          'Parole nav derīga (vismaz 8 simboli, abām jāsakrīt).',
+        );
+      }
+      throw const ApiException('Kods nav derīgs vai ir beidzies.');
+    }
+    if (res.statusCode == 429) {
+      throw const ApiException('Pārāk daudz mēģinājumu. Pamēģini pēc minūtes.');
+    }
+    throw const ApiException('Servera kļūda. Mēģini vēlreiz.');
+  }
   static Future<void> _saveToken(String body) async {
     final data = jsonDecode(body) as Map<String, dynamic>;
     token = data['token'] as String?;

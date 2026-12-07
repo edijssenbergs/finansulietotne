@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/api_client.dart';
 import '../themes/app_theme.dart';
 import 'welcome_screen.dart';
@@ -7,9 +8,22 @@ import 'welcome_screen.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  void _comingSoon(BuildContext context) {
+  void _message(BuildContext context, String text) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Šī funkcija būs pieejama vēlāk')),
+      SnackBar(content: Text(text)),
+    );
+  }
+
+  void _comingSoon(BuildContext context) {
+    _message(context, 'Šī funkcija būs pieejama vēlāk');
+  }
+
+  // Pāriet uz sākumekrānu un aizmirst iepriekšējos ekrānus
+  void _goToWelcome(BuildContext context) {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (context) => const WelcomeScreen()),
+      (route) => false,
     );
   }
 
@@ -17,11 +31,94 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _logout(BuildContext context) async {
     await ApiClient.logout();
     if (!context.mounted) return;
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (context) => const WelcomeScreen()),
-      (route) => false,
+    _goToWelcome(context);
+  }
+
+  // VDAR: lejupielādēt savus datus
+  Future<void> _exportData(BuildContext context) async {
+    try {
+      final json = await ApiClient.exportData();
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Mani dati'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: SelectableText(json),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: json));
+                if (dialogContext.mounted) {
+                  _message(dialogContext, 'Dati nokopēti');
+                }
+              },
+              child: const Text('Kopēt'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Aizvērt'),
+            ),
+          ],
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!context.mounted) return;
+      if (e.unauthorized) {
+        await ApiClient.logout();
+        if (!context.mounted) return;
+        _goToWelcome(context);
+        return;
+      }
+      _message(context, e.message);
+    }
+  }
+
+  // VDAR: dzēst kontu (ar apstiprinājumu)
+  Future<void> _deleteAccount(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Dzēst kontu?'),
+        content: const Text(
+          'Tiks neatgriezeniski dzēsts tavs konts un visi abonementi. '
+          'Šo darbību nevar atsaukt.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Atcelt'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Dzēst',
+              style: TextStyle(color: AppColors.error),
+            ),
+          ),
+        ],
+      ),
     );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await ApiClient.deleteAccount();
+      if (!context.mounted) return;
+      _goToWelcome(context);
+    } on ApiException catch (e) {
+      if (!context.mounted) return;
+      if (e.unauthorized) {
+        await ApiClient.logout();
+        if (!context.mounted) return;
+        _goToWelcome(context);
+        return;
+      }
+      _message(context, e.message);
+    }
   }
 
   @override
@@ -42,12 +139,12 @@ class SettingsScreen extends StatelessWidget {
             ),
             _SettingsRow(
               label: 'Lejupielādēt manus datus',
-              onTap: () => _comingSoon(context),
+              onTap: () => _exportData(context),
             ),
             _SettingsRow(
               label: 'Dzēst kontu',
               color: AppColors.error,
-              onTap: () => _comingSoon(context),
+              onTap: () => _deleteAccount(context),
             ),
             _SettingsRow(
               label: 'Iziet',
