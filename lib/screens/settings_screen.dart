@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../services/api_client.dart';
 import '../themes/app_theme.dart';
 import 'welcome_screen.dart';
+import 'profile_screen.dart';
 
 // S-12: Konta iestatījumi
 class SettingsScreen extends StatelessWidget {
@@ -14,9 +15,6 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _comingSoon(BuildContext context) {
-    _message(context, 'Šī funkcija būs pieejama vēlāk');
-  }
 
   // Pāriet uz sākumekrānu un aizmirst iepriekšējos ekrānus
   void _goToWelcome(BuildContext context) {
@@ -133,9 +131,14 @@ class SettingsScreen extends StatelessWidget {
           children: [
             Text('Konta iestatījumi', style: text.headlineMedium),
             const SizedBox(height: AppSpacing.m),
-            _SettingsRow(
+                        _SettingsRow(
               label: 'Mans profils',
-              onTap: () => _comingSoon(context),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ProfileScreen(),
+                ),
+              ),
             ),
             _SettingsRow(
               label: 'Lejupielādēt manus datus',

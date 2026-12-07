@@ -225,6 +225,46 @@ class ApiClient {
     }
     throw const ApiException('Servera kļūda. Mēģini vēlreiz.');
   }
+    // Mans profils: pašreizējais e-pasts
+  static Future<String> fetchEmail() async {
+    final res = await _request('GET', '/user');
+    _check(res);
+    final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    return data['email'] as String;
+  }
+
+  // Mans profils: nomainīt e-pastu
+  static Future<void> updateEmail(String email) async {
+    final res = await _request('PUT', '/account/email', body: {
+      'email': email,
+    });
+    if (res.statusCode == 422) {
+      throw const ApiException('Šis e-pasts nav derīgs vai jau tiek izmantots.');
+    }
+    _check(res);
+  }
+
+  // Mans profils: nomainīt paroli
+  static Future<void> changePassword(
+    String current,
+    String password,
+    String confirmation,
+  ) async {
+    final res = await _request('PUT', '/account/password', body: {
+      'current_password': current,
+      'password': password,
+      'password_confirmation': confirmation,
+    });
+    if (res.statusCode == 422) {
+      if (_errors(res.body).containsKey('current_password')) {
+        throw const ApiException('Esošā parole nav pareiza.');
+      }
+      throw const ApiException(
+        'Jaunā parole nav derīga (vismaz 8 simboli, abām jāsakrīt).',
+      );
+    }
+    _check(res);
+  }
   static Future<void> _saveToken(String body) async {
     final data = jsonDecode(body) as Map<String, dynamic>;
     token = data['token'] as String?;
