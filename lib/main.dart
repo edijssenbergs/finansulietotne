@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
-import 'themes/app_theme.dart';
+import 'screens/home_shell.dart';
 import 'screens/welcome_screen.dart';
+import 'services/api_client.dart';
+import 'themes/app_theme.dart';
 
-void main() {
-  runApp(const AbonementuApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await ApiClient.loadToken();
+  runApp(AbonementuApp(loggedIn: ApiClient.token != null));
 }
 
 class AbonementuApp extends StatelessWidget {
-  const AbonementuApp({super.key});
+  final bool loggedIn;
+
+  const AbonementuApp({super.key, required this.loggedIn});
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +21,7 @@ class AbonementuApp extends StatelessWidget {
       title: 'Abonomentu sekotājs',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const WelcomeScreen(),
+      home: loggedIn ? const HomeShell() : const WelcomeScreen(),
     );
   }
 }

@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/subscription.dart';
 
 // Kļūda ar lietotājam saprotamu tekstu
 class ApiException implements Exception {
   final String message;
-  const ApiException(this.message);
+  final bool unauthorized;
+  const ApiException(this.message, {this.unauthorized = false});
 
   @override
   String toString() => message;
@@ -16,7 +18,9 @@ class ApiClient {
   // Chrome un Windows: 127.0.0.1 (Android emulatoram vajadzēs 10.0.2.2)
   static const String baseUrl = 'http://127.0.0.1:8000/api';
 
-  // Pieteikšanās tokens (pagaidām tikai atmiņā)
+  static const String _tokenKey = 'auth_token';
+
+  // Pieteikšanās tokens
   static String? token;
 
   static Map<String, String> get _headers => {
@@ -24,6 +28,12 @@ class ApiClient {
         'Content-Type': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
       };
+
+  // Ielādē saglabāto tokenu (lietotnes startā)
+  static Future<void> loadToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    token = prefs.getString(_tokenKey);
+  }
 
   // Viens vispārīgs pieprasījums
   static Future<http.Response> _request(
@@ -49,7 +59,10 @@ class ApiClient {
   static void _check(http.Response res) {
     if (res.statusCode == 200 || res.statusCode == 201) return;
     if (res.statusCode == 401) {
-      throw const ApiException('Sesija beigusies. Piesakies vēlreiz.');
+      throw const ApiException(
+        'Sesija beigusies. Piesakies vēlreiz.',
+        unauthorized: true,
+      );
     }
     if (res.statusCode == 422) {
       throw const ApiException('Ievadītie dati nav derīgi.');
@@ -70,7 +83,7 @@ class ApiClient {
     });
 
     if (res.statusCode == 201) {
-      _saveToken(res.body);
+      await _saveToken(res.body);
       return;
     }
     if (res.statusCode == 422) {
@@ -94,13 +107,26 @@ class ApiClient {
     });
 
     if (res.statusCode == 200) {
-      _saveToken(res.body);
+      await _saveToken(res.body);
       return;
     }
     if (res.statusCode == 422) {
       throw const ApiException('Nepareizs e-pasts vai parole.');
     }
     throw const ApiException('Servera kļūda. Mēģini vēlreiz.');
+  }
+
+  // S-12: iziet (serverī un ierīcē)
+  static Future<void> logout() async {
+    try {
+      await _request('POST', '/logout');
+    } catch (_) {
+      // Ja servera nav, vienalga izrakstām ierīcē
+    }
+    token = null;
+    sharedSubscriptions.clear();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_tokenKey);
   }
 
   // S-05: abonementu saraksts
@@ -138,9 +164,13 @@ class ApiClient {
     _check(res);
   }
 
-  static void _saveToken(String body) {
+  static Future<void> _saveToken(String body) async {
     final data = jsonDecode(body) as Map<String, dynamic>;
     token = data['token'] as String?;
+    if (token != null) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_tokenKey, token!);
+    }
   }
 
   static Map<String, dynamic> _errors(String body) {

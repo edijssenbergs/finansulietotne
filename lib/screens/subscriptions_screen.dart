@@ -6,6 +6,7 @@ import '../widgets/subscription_card.dart';
 import 'add_subscription_screen.dart';
 import 'notifications_screen.dart';
 import 'subscription_detail_screen.dart';
+import 'welcome_screen.dart';
 
 // Četri saraksta stāvokļi
 enum SubsState { loading, empty, data, error }
@@ -33,6 +34,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   }
 
   // Ielādē abonementus no servera
+    // Ielādē abonementus no servera
   Future<void> _load() async {
     setState(() => _state = SubsState.loading);
     try {
@@ -45,8 +47,18 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
         _sort();
         _state = _items.isEmpty ? SubsState.empty : SubsState.data;
       });
-    } on ApiException {
+    } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.unauthorized) {
+        await ApiClient.logout();
+        if (!mounted) return;
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const WelcomeScreen()),
+          (route) => false,
+        );
+        return;
+      }
       setState(() => _state = SubsState.error);
     }
   }

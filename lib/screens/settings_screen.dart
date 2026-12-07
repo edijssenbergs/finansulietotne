@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../models/subscription.dart';
 import '../services/api_client.dart';
 import '../themes/app_theme.dart';
 import 'welcome_screen.dart';
@@ -14,10 +13,10 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  // Notīra pieteikšanos un atgriežas uz sākumekrānu
-  void _logout(BuildContext context) {
-    ApiClient.token = null;
-    sharedSubscriptions.clear();
+  // Izrakstās un atgriežas uz sākumekrānu
+  Future<void> _logout(BuildContext context) async {
+    await ApiClient.logout();
+    if (!context.mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (context) => const WelcomeScreen()),
