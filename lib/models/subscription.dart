@@ -6,6 +6,9 @@ const List<String> subscriptionCategories = [
   'Cits',
 ];
 
+// Cik dienas pirms norakstīšanas var atgādināt
+const List<int> remindOptions = [1, 3, 7, 14];
+
 // Viens abonements
 class Subscription {
   final int? id;
@@ -14,6 +17,7 @@ class Subscription {
   final DateTime nextPayment;
   final bool rarelyUsed;
   final String category;
+  final int remindDaysBefore;
 
   const Subscription({
     this.id,
@@ -22,6 +26,7 @@ class Subscription {
     required this.nextPayment,
     this.rarelyUsed = false,
     this.category = 'Cits',
+    this.remindDaysBefore = 3,
   });
 
   // No servera atbildes (JSON)
@@ -33,6 +38,7 @@ class Subscription {
       nextPayment: DateTime.parse(json['next_payment'].toString()),
       rarelyUsed: json['rarely_used'] == true || json['rarely_used'] == 1,
       category: (json['category'] as String?) ?? 'Cits',
+      remindDaysBefore: (json['remind_days_before'] as num?)?.toInt() ?? 3,
     );
   }
 
@@ -46,6 +52,7 @@ class Subscription {
       'next_payment': '${nextPayment.year}-$m-$d',
       'rarely_used': rarelyUsed,
       'category': category,
+      'remind_days_before': remindDaysBefore,
     };
   }
 
@@ -57,6 +64,7 @@ class Subscription {
     DateTime? nextPayment,
     bool? rarelyUsed,
     String? category,
+    int? remindDaysBefore,
   }) {
     return Subscription(
       id: id ?? this.id,
@@ -65,6 +73,7 @@ class Subscription {
       nextPayment: nextPayment ?? this.nextPayment,
       rarelyUsed: rarelyUsed ?? this.rarelyUsed,
       category: category ?? this.category,
+      remindDaysBefore: remindDaysBefore ?? this.remindDaysBefore,
     );
   }
 
@@ -86,19 +95,11 @@ class Subscription {
     final m = nextPayment.month.toString().padLeft(2, '0');
     return '$d.$m.${nextPayment.year}.';
   }
-}
 
-// Izdomāti dati (vairs netiek izmantoti lietotnē)
-List<Subscription> demoSubscriptions() {
-  final now = DateTime.now();
-  return [
-    Subscription(
-      name: 'Netflix',
-      amount: 11.99,
-      nextPayment: now.add(const Duration(days: 2)),
-      category: 'Izklaide',
-    ),
-  ];
+  // Atgādinājuma teksts: "pirms 1 dienas" / "pirms 3 dienām"
+  String get remindText => remindDaysBefore == 1
+      ? 'pirms 1 dienas'
+      : 'pirms $remindDaysBefore dienām';
 }
 
 // Kopīgs saraksts, ko lieto pārskats, grafiks un paziņojumi.

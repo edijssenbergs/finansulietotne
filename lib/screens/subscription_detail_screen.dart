@@ -181,6 +181,13 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
                         color: AppColors.textSecondary,
                       ),
                     ),
+                                        const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Atgādinājums: ${_sub.remindText}',
+                      style: text.bodyLarge?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
                   ],
                 ),
               ),

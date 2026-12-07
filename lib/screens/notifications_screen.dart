@@ -35,7 +35,7 @@ class NotificationsScreen extends StatelessWidget {
   List<_AppNotification> _buildNotifications() {
     // Brīdinājumi: norakstīšana 3 dienu laikā
     final soon = sharedSubscriptions
-        .where((s) => s.daysLeft >= 0 && s.daysLeft <= 3)
+        .where((s) => s.daysLeft >= 0 && s.daysLeft <= s.remindDaysBefore)
         .toList()
       ..sort((a, b) => a.daysLeft.compareTo(b.daysLeft));
 

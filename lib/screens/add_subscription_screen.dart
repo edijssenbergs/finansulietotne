@@ -21,6 +21,8 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
 
   String? _category;
 
+  int _remindDays = 3;
+
   String? _nameError;
   String? _amountError;
   String? _dateError;
@@ -37,6 +39,7 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
       _amountController.text = s.amount.toStringAsFixed(2).replaceAll('.', ',');
       _dateController.text = s.dateText;
       _category = s.category;
+      _remindDays = s.remindDaysBefore;
     }
   }
 
@@ -98,6 +101,7 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
       nextPayment: date!,
       rarelyUsed: widget.initial?.rarelyUsed ?? false,
       category: _category!,
+      remindDaysBefore: _remindDays,
     );
 
     setState(() => _loading = true);
@@ -201,7 +205,30 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                     ),
                   ),
                 ),
+                            const SizedBox(height: AppSpacing.m),
 
+              // Atgādinājuma laika izvēle
+              Text('Atgādināt pirms', style: text.bodyLarge),
+              const SizedBox(height: AppSpacing.xs),
+              Wrap(
+                spacing: AppSpacing.s,
+                runSpacing: AppSpacing.s,
+                children: remindOptions.map((d) {
+                  final selected = _remindDays == d;
+                  return ChoiceChip(
+                    label: Text(d == 1 ? '1 diena' : '$d dienas'),
+                    selected: selected,
+                    showCheckmark: false,
+                    selectedColor: AppColors.primary,
+                    backgroundColor: AppColors.background,
+                    side: const BorderSide(color: AppColors.border),
+                    labelStyle: TextStyle(
+                      color: selected ? Colors.white : AppColors.textMain,
+                    ),
+                    onSelected: (_) => setState(() => _remindDays = d),
+                  );
+                }).toList(),
+              ),
               // Servera kļūda (piemēram, nav savienojuma)
               if (_serverError != null)
                 Padding(
