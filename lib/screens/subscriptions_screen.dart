@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../models/subscription.dart';
 import '../services/api_client.dart';
@@ -6,6 +8,7 @@ import '../widgets/subscription_card.dart';
 import 'add_subscription_screen.dart';
 import 'notifications_screen.dart';
 import 'subscription_detail_screen.dart';
+import 'suggestions_screen.dart';
 import 'welcome_screen.dart';
 
 // Četri saraksta stāvokļi
@@ -23,22 +26,45 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   SubsState _state = SubsState.loading;
   final List<Subscription> _items = sharedSubscriptions;
 
+  // Cik e-pasta ieteikumu gaida apstiprinājumu
+  int _pending = 0;
+  Timer? _pendingTimer;
+
   @override
   void initState() {
     super.initState();
     // Kad e-pasta ieteikums tiek apstiprināts, saraksts ielādējas no jauna
     ApiClient.subscriptionsChanged.addListener(_load);
+    // Ik pēc 60 sekundēm pārbauda, vai ir jauni ieteikumi
+    _pendingTimer = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => _loadPending(),
+    );
     _load();
   }
 
   @override
   void dispose() {
+    _pendingTimer?.cancel();
     ApiClient.subscriptionsChanged.removeListener(_load);
     super.dispose();
   }
 
   void _sort() {
     _items.sort((a, b) => a.nextPayment.compareTo(b.nextPayment));
+  }
+
+  // Ielādē neapstiprināto ieteikumu skaitu (kļūdas klusi ignorē)
+  Future<void> _loadPending() async {
+    try {
+      final list = await ApiClient.fetchSuggestions();
+      if (!mounted) return;
+      if (list.length != _pending) {
+        setState(() => _pending = list.length);
+      }
+    } catch (_) {
+      // Josla nav svarīga, tāpēc kļūdas nerādām
+    }
   }
 
   // Ielādē abonementus no servera
@@ -54,6 +80,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
         _sort();
         _state = _items.isEmpty ? SubsState.empty : SubsState.data;
       });
+      _loadPending();
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.unauthorized) {
@@ -106,6 +133,16 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     );
   }
 
+  // Atver e-pasta ieteikumu ekrānu un pēc atgriešanās atjauno skaitu
+  Future<void> _openSuggestions() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const SuggestionsScreen()),
+    );
+    if (!mounted) return;
+    _loadPending();
+  }
+
   void _openDetails(Subscription item) {
     var current = item;
     Navigator.push(
@@ -127,6 +164,39 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
               if (_items.isEmpty) _state = SubsState.empty;
             });
           },
+        ),
+      ),
+    );
+  }
+
+  // Josla ar jauno ieteikumu skaitu
+  Widget _suggestionsBanner(TextTheme text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.s),
+      child: InkWell(
+        onTap: _openSuggestions,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(AppSpacing.m),
+          decoration: BoxDecoration(
+            color: AppColors.accent.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.accent),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.mail_outline, color: AppColors.primary),
+              const SizedBox(width: AppSpacing.s),
+              Expanded(
+                child: Text(
+                  'Jauni ieteikumi no e-pasta: $_pending',
+                  style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppColors.primary),
+            ],
+          ),
         ),
       ),
     );
@@ -189,6 +259,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                         color: AppColors.textSecondary,
                       ),
                     ),
+                    if (_pending > 0) _suggestionsBanner(text),
                   ],
                 ),
               ),
