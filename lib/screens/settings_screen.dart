@@ -4,6 +4,7 @@ import '../services/api_client.dart';
 import '../themes/app_theme.dart';
 import 'welcome_screen.dart';
 import 'profile_screen.dart';
+import 'suggestions_screen.dart';
 
 // S-12: Konta iestatījumi
 class SettingsScreen extends StatelessWidget {
@@ -137,6 +138,15 @@ class SettingsScreen extends StatelessWidget {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const ProfileScreen(),
+                ),
+              ),
+            ),
+                        _SettingsRow(
+              label: 'E-pasta ieteikumi',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const SuggestionsScreen(),
                 ),
               ),
             ),

@@ -26,7 +26,15 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   @override
   void initState() {
     super.initState();
+    // Kad e-pasta ieteikums tiek apstiprināts, saraksts ielādējas no jauna
+    ApiClient.subscriptionsChanged.addListener(_load);
     _load();
+  }
+
+  @override
+  void dispose() {
+    ApiClient.subscriptionsChanged.removeListener(_load);
+    super.dispose();
   }
 
   void _sort() {
@@ -34,7 +42,6 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   }
 
   // Ielādē abonementus no servera
-    // Ielādē abonementus no servera
   Future<void> _load() async {
     setState(() => _state = SubsState.loading);
     try {

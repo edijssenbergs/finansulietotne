@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/subscription.dart';
+import 'package:flutter/foundation.dart';
+import '../models/email_suggestion.dart';
 
 // Kļūda ar lietotājam saprotamu tekstu
 class ApiException implements Exception {
@@ -25,7 +27,8 @@ class ApiClient {
 
   // Pieteikšanās tokens
   static String? token;
-
+  // Paziņo ekrāniem, ka abonementu saraksts ir mainījies un jāielādē no jauna
+  static final ValueNotifier<int> subscriptionsChanged = ValueNotifier<int>(0);
   static Map<String, String> get _headers => {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
@@ -262,6 +265,65 @@ class ApiClient {
       throw const ApiException(
         'Jaunā parole nav derīga (vismaz 8 simboli, abām jāsakrīt).',
       );
+    }
+    _check(res);
+  }
+    // E-pasta ieteikumi: personīgā adrese
+  static Future<String> fetchInboxAddress() async {
+    final res = await _request('GET', '/inbox');
+    _check(res);
+    final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    return data['address'] as String;
+  }
+
+  // E-pasta ieteikumi: neapstiprinātie ieteikumi
+  static Future<List<EmailSuggestion>> fetchSuggestions() async {
+    final res = await _request('GET', '/suggestions');
+    _check(res);
+    final list = jsonDecode(utf8.decode(res.bodyBytes)) as List<dynamic>;
+    return list
+        .map((e) => EmailSuggestion.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static String _dateString(DateTime d) {
+    final m = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '${d.year.toString().padLeft(4, '0')}-$m-$day';
+  }
+
+  // E-pasta ieteikumi: apstiprināt (ar iespēju labot laukus)
+  static Future<void> acceptSuggestion(
+    int id, {
+    String? name,
+    double? amount,
+    DateTime? nextPayment,
+    String? category,
+    int? remindDays,
+  }) async {
+    final body = <String, dynamic>{
+      if (name != null) 'name': name,
+      if (amount != null) 'amount': amount,
+      if (nextPayment != null) 'next_payment': _dateString(nextPayment),
+      if (category != null) 'category': category,
+      if (remindDays != null) 'remind_days_before': remindDays,
+    };
+    final res = await _request('POST', '/suggestions/$id/accept', body: body);
+    if (res.statusCode == 422) {
+      throw const ApiException('Pārbaudi nosaukumu, summu un datumu.');
+    }
+    if (res.statusCode == 404) {
+      throw const ApiException('Šis ieteikums vairs nav pieejams.');
+    }
+    _check(res);
+    subscriptionsChanged.value++;
+  }
+
+  // E-pasta ieteikumi: noraidīt
+  static Future<void> rejectSuggestion(int id) async {
+    final res = await _request('POST', '/suggestions/$id/reject');
+    if (res.statusCode == 404) {
+      throw const ApiException('Šis ieteikums vairs nav pieejams.');
     }
     _check(res);
   }
